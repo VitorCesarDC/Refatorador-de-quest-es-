@@ -1,5 +1,9 @@
 """Adapta uma questão de inglês a outra habilidade, usando um LLM."""
 
+import os
+
+import requests
+
 INSTRUCOES = """Você ajuda professores de inglês do 6º ao 9º ano do ensino fundamental.
 Você recebe uma questão de múltipla escolha e o texto de uma habilidade curricular.
 Reescreva a questão para que ela avalie essa habilidade.
@@ -50,6 +54,24 @@ def montar_pedido(questao, habilidade, simplificar):
     )
 
 
+def chamar_llm(pedido):
+    """Envia o pedido ao LLM pela API REST e devolve o texto da resposta."""
+    resposta = requests.post(
+        os.environ["LLM_URL"],
+        headers={"Authorization": f"Bearer {os.environ['LLM_API_KEY']}"},
+        json={
+            "model": os.environ["LLM_MODEL"],
+            "messages": [
+                {"role": "system", "content": INSTRUCOES},
+                {"role": "user", "content": pedido},
+            ],
+        },
+        timeout=120,
+    )
+    resposta.raise_for_status()
+    return resposta.json()["choices"][0]["message"]["content"]
+
+
 def main():
     questao = ler_texto("Questão original:")
     habilidade = ler_texto("Habilidade desejada (texto da BNCC ou do DCRC):")
@@ -57,7 +79,12 @@ def main():
     simplificar = resposta.strip().lower() == "s"
 
     pedido = montar_pedido(questao, habilidade, simplificar)
-    print(pedido)
+
+    print("\nAdaptando a questão, aguarde...")
+    questao_adaptada = chamar_llm(pedido)
+
+    print("\n=== QUESTÃO ADAPTADA ===\n")
+    print(questao_adaptada)
 
 
 if __name__ == "__main__":
