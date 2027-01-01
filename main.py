@@ -1,8 +1,12 @@
-"""Adapta uma questão de inglês a outra habilidade, usando um LLM."""
+"""Adapta uma questão de inglês a outra habilidade, usando o Gemini."""
 
 import os
 
 import requests
+from dotenv import load_dotenv
+
+URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
+MODELO = "gemini-3.8-flash"
 
 INSTRUCOES = """Você ajuda professores de inglês do 6º ao 9º ano do ensino fundamental.
 Você recebe uma questão de múltipla escolha e o texto de uma habilidade curricular.
@@ -55,24 +59,33 @@ def montar_pedido(questao, habilidade, simplificar):
 
 
 def chamar_llm(pedido):
-    """Envia o pedido ao LLM pela API REST e devolve o texto da resposta."""
+    """Envia o pedido ao Gemini pela API REST e devolve o texto da resposta."""
     resposta = requests.post(
-        os.environ["LLM_URL"],
-        headers={"Authorization": f"Bearer {os.environ['LLM_API_KEY']}"},
+        URL,
+        headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
         json={
-            "model": os.environ["LLM_MODEL"],
-            "messages": [
-                {"role": "system", "content": INSTRUCOES},
-                {"role": "user", "content": pedido},
-            ],
+            "model": MODELO,
+            "system_instruction": INSTRUCOES,
+            "input": pedido,
+            "store": False,
         },
         timeout=120,
     )
     resposta.raise_for_status()
-    return resposta.json()["choices"][0]["message"]["content"]
+
+    # A resposta vem em etapas; o texto está nas do tipo "model_output".
+    texto = ""
+    for etapa in resposta.json()["steps"]:
+        if etapa["type"] == "model_output":
+            for parte in etapa["content"]:
+                if parte["type"] == "text":
+                    texto += parte["text"]
+    return texto
 
 
 def main():
+    load_dotenv()
+
     questao = ler_texto("Questão original:")
     habilidade = ler_texto("Habilidade desejada (texto da BNCC ou do DCRC):")
     resposta = input("\nSimplificar a linguagem? (s/n): ")
