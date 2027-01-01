@@ -1,0 +1,6 @@
+# Ambiente virtual e arquivos gerados pelo Python
+.venv/
+__pycache__/
+
+# Credenciais: nunca publicar
+.env
