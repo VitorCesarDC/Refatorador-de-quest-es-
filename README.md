@@ -1,6 +1,6 @@
 # Refatorador-de-questões
 
-Aplicação em Python, de terminal, que utiliza um LLM (via API REST) para adaptar uma questão de inglês a outra habilidade, mantendo o estilo da questão original.
+Aplicação em Python, de terminal, que utiliza o Gemini, um LLM do Google (via API REST), para adaptar uma questão de inglês a outra habilidade, mantendo o estilo da questão original.
 
 ## Objetivo
 
@@ -10,7 +10,7 @@ Um LLM é adequado porque a tarefa exige interpretar a questão e a habilidade e
 
 ## Situação atual
 
-Nível Básico em desenvolvimento. O fluxo foi testado somente com um servidor **simulado**. A chamada **real** ao LLM ainda não foi feita.
+Nível Básico em desenvolvimento. O fluxo foi testado somente com um servidor **simulado**. A chamada **real** ao Gemini ainda não foi feita.
 
 ## Como funciona
 
@@ -24,7 +24,7 @@ O professor deve sempre revisar a questão e o gabarito antes de usar.
 
 - Python 3.10 ou superior
 - Git
-- Acesso a um LLM cuja API siga o formato *chat completions*
+- Uma chave da API do Gemini, criada no [Google AI Studio](https://aistudio.google.com/apikey)
 
 ## Instalação
 
@@ -34,7 +34,7 @@ cd Refatorador-de-quest-es-
 python -m venv .venv
 ```
 
-Ative o ambiente virtual e instale a dependência:
+Ative o ambiente virtual e instale as dependências:
 
 | Sistema | Ativar |
 |---|---|
@@ -47,31 +47,28 @@ pip install -r requirements.txt
 
 ## Configuração
 
-O programa lê três variáveis de ambiente. Nunca escreva a chave no código.
+1. Crie uma chave em [Google AI Studio](https://aistudio.google.com/apikey).
+2. Na pasta do projeto, crie um arquivo chamado `.env` com esta linha:
 
-| Variável | Conteúdo |
+```
+GEMINI_API_KEY=sua-chave
+```
+
+O `.env` está no `.gitignore` e não vai para o GitHub. Nunca escreva a chave no código.
+
+### LLM utilizado
+
+| Item | Valor |
 |---|---|
-| `LLM_URL` | Endereço completo que recebe o pedido |
-| `LLM_MODEL` | Nome do modelo |
-| `LLM_API_KEY` | Sua chave de acesso |
+| Provedor | Google, pela [Gemini API](https://ai.google.dev/gemini-api/docs) |
+| Modelo | `gemini-3.8-flash` |
+| API | Interactions, recomendada pelo Google para projetos novos |
+| Custo | O modelo tem plano gratuito ([preços](https://ai.google.dev/gemini-api/docs/pricing)) |
+| Limites | Variam por modelo e projeto. Consulte os seus no [AI Studio](https://aistudio.google.com/rate-limit) |
 
-Windows (PowerShell):
+No plano gratuito, o Google pode usar o conteúdo enviado para melhorar seus produtos. Não inclua dados de alunos nas questões.
 
-```powershell
-$env:LLM_URL = "endereço"
-$env:LLM_MODEL = "modelo"
-$env:LLM_API_KEY = "chave"
-```
-
-Linux ou macOS:
-
-```bash
-export LLM_URL="endereço"
-export LLM_MODEL="modelo"
-export LLM_API_KEY="chave"
-```
-
-Elas valem apenas para o terminal aberto.
+O curso oferece um LLM próprio, mas ele só responde dentro de um container do portal, em horário reservado. Isso não combina com a execução local deste projeto.
 
 ## Execução
 
@@ -87,11 +84,12 @@ Tudo está em `main.py`:
 
 | Parte | O que faz |
 |---|---|
-| `INSTRUCOES` | Texto fixo com os critérios de adaptação. Vai em todo pedido, como mensagem `system`, que define o comportamento do modelo. |
+| `URL` e `MODELO` | Endereço da API e modelo usado. São públicos, por isso podem ficar no código. |
+| `INSTRUCOES` | Texto fixo com os critérios de adaptação. Vai em todo pedido, no campo `system_instruction`, que define o comportamento do modelo. |
 | `ler_texto` | Lê várias linhas até encontrar `FIM`. Um único `input()` leria só a primeira linha da questão colada. |
-| `montar_pedido` | Junta a questão, a habilidade e a opção de linguagem em um texto. Ele vai como mensagem `user`. |
-| `chamar_llm` | Lê a configuração com `os.environ`, envia um POST em JSON com a chave no cabeçalho `Authorization` e extrai o texto da resposta. `raise_for_status` interrompe o programa se o servidor devolver erro, e `timeout` limita a espera pelo servidor a 120 segundos. |
-| `main` | Chama as partes em ordem: entrada, pedido, LLM e resultado. |
+| `montar_pedido` | Junta a questão, a habilidade e a opção de linguagem em um texto. Ele vai no campo `input`. |
+| `chamar_llm` | Envia um POST em JSON, com a chave no cabeçalho `x-goog-api-key`. `store: False` pede ao Google que não guarde a interação para consulta posterior. `raise_for_status` interrompe o programa se o servidor devolver erro, e `timeout` limita a espera pelo servidor a 120 segundos. No fim, junta o texto das etapas `model_output` da resposta. |
+| `main` | Carrega o `.env` com `load_dotenv` e chama as partes em ordem: entrada, pedido, LLM e resultado. |
 
 ## Limitações conhecidas
 
